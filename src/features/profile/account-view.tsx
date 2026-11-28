@@ -1,17 +1,68 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Alert, Pressable, Switch, Text, View } from "react-native";
 import { Button } from "@/components/button";
 import { SakuraAccent } from "@/components/sakura-accent";
 import { Screen } from "@/components/screen";
 import { TextField } from "@/components/text-field";
 import { authErrorMessage, useAuth } from "@/features/auth/auth-provider";
 import { supabase } from "@/lib/supabase";
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  getNotificationPreferences,
+  saveNotificationPreferences,
+  type NotificationCategory,
+  type NotificationPreferences,
+} from "@/services/notifications";
 
 type AccountViewProps = {
   isAdmin?: boolean;
 };
+
+const USER_NOTIFICATION_OPTIONS: {
+  key: NotificationCategory;
+  title: string;
+  description: string;
+}[] = [
+  {
+    key: "prayer",
+    title: "Pengingat Waktu Sholat",
+    description: "Notifikasi masuk waktu sholat 5 waktu setiap hari",
+  },
+  {
+    key: "consultation",
+    title: "Balasan Konsultasi",
+    description: "Pemberitahuan saat admin membalas sesi konsultasimu",
+  },
+  {
+    key: "cycle",
+    title: "Kalender Siklus Muslimah",
+    description: "Pengingat H-2 perkiraan haid dan cek akhir masa haid",
+  },
+  {
+    key: "event_broadcast",
+    title: "Info Kajian & Event Baru",
+    description: "Kabar terbaru saat ada jadwal kajian atau acara baru",
+  },
+  {
+    key: "event_reminder",
+    title: "Pengingat Kajian Pilihan",
+    description: "Alarm H-1 dan 1 jam sebelum acara yang kamu simpan",
+  },
+];
+
+const ADMIN_NOTIFICATION_OPTIONS: {
+  key: NotificationCategory;
+  title: string;
+  description: string;
+}[] = [
+  {
+    key: "consultation",
+    title: "Permintaan Konsultasi Masuk",
+    description: "Notifikasi saat ada user yang meminta eskalasi chat",
+  },
+];
 
 function getInitials(name?: string | null, email?: string | null): string {
   const source = name?.trim() || email?.split("@")[0] || "N";
@@ -24,6 +75,7 @@ function getInitials(name?: string | null, email?: string | null): string {
 
 export function AccountView({ isAdmin = false }: AccountViewProps) {
   const { profile, session, signOut, refreshProfile } = useAuth();
+  const queryClient = useQueryClient();
   const userId = session?.user?.id;
   const email = session?.user?.email ?? "";
 
@@ -35,9 +87,17 @@ export function AccountView({ isAdmin = false }: AccountViewProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>(
+    DEFAULT_NOTIFICATION_PREFS,
+  );
+
   useEffect(() => {
     setFullName(profile?.full_name ?? "");
   }, [profile?.full_name]);
+
+  useEffect(() => {
+    void getNotificationPreferences().then(setNotifPrefs);
+  }, []);
 
   const statsQuery = useQuery({
     queryKey: ["profile_prayer_stats", userId],
@@ -51,6 +111,29 @@ export function AccountView({ isAdmin = false }: AccountViewProps) {
       return count ?? 0;
     },
   });
+
+  const handleToggleNotification = async (
+    key: NotificationCategory,
+    value: boolean,
+  ) => {
+    const updated: NotificationPreferences = {
+      ...notifPrefs,
+      [key]: value,
+    };
+    setNotifPrefs(updated);
+    await saveNotificationPreferences(updated, userId);
+
+    if (value) {
+      if (key === "prayer") {
+        void queryClient.invalidateQueries({ queryKey: ["prayer_times"] });
+        void queryClient.invalidateQueries({ queryKey: ["prayer"] });
+      } else if (key === "cycle") {
+        void queryClient.invalidateQueries({ queryKey: ["cycle"] });
+        void queryClient.invalidateQueries({ queryKey: ["cycle_logs"] });
+        void queryClient.invalidateQueries({ queryKey: ["cycle_profile"] });
+      }
+    }
+  };
 
   const handleSaveName = async () => {
     if (!userId) return;
@@ -119,6 +202,9 @@ export function AccountView({ isAdmin = false }: AccountViewProps) {
   };
 
   const isNameChanged = fullName.trim() !== (profile?.full_name ?? "").trim();
+  const notificationOptions = isAdmin
+    ? ADMIN_NOTIFICATION_OPTIONS
+    : USER_NOTIFICATION_OPTIONS;
 
   return (
     <Screen scroll>
@@ -173,6 +259,35 @@ export function AccountView({ isAdmin = false }: AccountViewProps) {
             </View>
           </View>
         ) : null}
+
+        <View className="gap-4 rounded-3xl border border-line bg-surface p-5">
+          <View className="flex-row items-center gap-2">
+            <Ionicons name="notifications-outline" size={18} color="#B8285A" />
+            <Text className="text-base font-bold text-ink">Pengaturan Notifikasi</Text>
+          </View>
+
+          <View className="gap-3.5">
+            {notificationOptions.map((item) => (
+              <View
+                key={item.key}
+                className="flex-row items-center justify-between gap-3 rounded-2xl border border-line bg-canvas px-3.5 py-3"
+              >
+                <View className="flex-1 gap-0.5">
+                  <Text className="text-sm font-semibold text-ink">{item.title}</Text>
+                  <Text className="text-xs text-muted">{item.description}</Text>
+                </View>
+                <Switch
+                  value={notifPrefs[item.key]}
+                  onValueChange={(val) => {
+                    void handleToggleNotification(item.key, val);
+                  }}
+                  trackColor={{ false: "#E5E7EB", true: "#F48FB1" }}
+                  thumbColor={notifPrefs[item.key] ? "#B8285A" : "#9CA3AF"}
+                />
+              </View>
+            ))}
+          </View>
+        </View>
 
         <View className="gap-4 rounded-3xl border border-line bg-surface p-5">
           <View className="flex-row items-center gap-2">

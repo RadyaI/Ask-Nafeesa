@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
+import { useEffect } from "react";
 import { useAuth } from "@/features/auth/auth-provider";
 import { supabase } from "@/lib/supabase";
+import { scheduleCycleNotifications } from "@/services/notifications";
 import {
   CycleLog,
   CycleLogInputs,
@@ -135,9 +137,7 @@ export function useCycle() {
   });
 
   const upsertProfile = useMutation({
-    mutationFn: async (
-      payload: Omit<CycleProfile, "user_id">
-    ) => {
+    mutationFn: async (payload: Omit<CycleProfile, "user_id">) => {
       const { error } = await supabase.from("cycle_profiles").upsert({
         user_id: userId!,
         ...payload,
@@ -147,14 +147,36 @@ export function useCycle() {
     onSuccess: invalidate,
   });
 
+  const profile = profileQuery.data || null;
   const logs = logsQuery.data || [];
   const activeLog = logs.find((l) => !l.end_date) || null;
+  const isLoading = profileQuery.isLoading || logsQuery.isLoading;
+
+  useEffect(() => {
+    if (isLoading || !userId) return;
+
+    const haidDays = profile?.typical_haid_days ?? 7;
+    const suciDays = profile?.typical_suci_days ?? 21;
+    const cycleLength = haidDays + suciDays;
+
+    let nextPeriodDate: Date | null = null;
+    let expectedEndDate: Date | null = null;
+
+    if (activeLog) {
+      const duration = activeLog.inputs?.is_nifas ? 40 : haidDays;
+      expectedEndDate = addDays(parseISO(activeLog.start_date), duration);
+    } else if (logs.length > 0) {
+      nextPeriodDate = addDays(parseISO(logs[0].start_date), cycleLength);
+    }
+
+    void scheduleCycleNotifications(nextPeriodDate, expectedEndDate);
+  }, [isLoading, userId, profile, logs, activeLog]);
 
   return {
-    profile: profileQuery.data || null,
+    profile,
     logs,
     activeLog,
-    isLoading: profileQuery.isLoading || logsQuery.isLoading,
+    isLoading,
     startLog,
     endLog,
     deleteLog,

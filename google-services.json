@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1007663206682",
+    "project_id": "ask-nafeesa",
+    "storage_bucket": "ask-nafeesa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1007663206682:android:0b52cc4c67735aa8e3dca3",
+        "android_client_info": {
+          "package_name": "com.asknafeesa.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARV2qAK_w_J2oVBsGPkNFYPuvl4E2xEds"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

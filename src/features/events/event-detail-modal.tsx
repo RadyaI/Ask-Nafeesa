@@ -2,8 +2,23 @@ import { Ionicons } from "@expo/vector-icons";
 import { format, parseISO } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { Image } from "expo-image";
-import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import * as Notifications from "expo-notifications";
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { Button } from "@/components/button";
+import {
+  cancelEventReminder,
+  getNotificationPreferences,
+  scheduleEventReminder,
+} from "@/services/notifications";
 import { AppEvent, isOnlineLocation } from "./types";
 
 interface EventDetailModalProps {
@@ -12,6 +27,25 @@ interface EventDetailModalProps {
 }
 
 export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
+  const [hasReminder, setHasReminder] = useState(false);
+  const [togglingReminder, setTogglingReminder] = useState(false);
+
+  useEffect(() => {
+    if (!event) {
+      setHasReminder(false);
+      return;
+    }
+
+    void Notifications.getAllScheduledNotificationsAsync().then((scheduled) => {
+      const exists = scheduled.some(
+        (item) =>
+          item.content.data?.category === "event_reminder" &&
+          item.content.data?.eventId === event.id,
+      );
+      setHasReminder(exists);
+    });
+  }, [event]);
+
   if (!event) return null;
 
   const online = isOnlineLocation(event.location);
@@ -25,6 +59,50 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
     } else {
       const query = encodeURIComponent(event.location);
       Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
+    }
+  };
+
+  const handleToggleReminder = async () => {
+    try {
+      setTogglingReminder(true);
+
+      if (hasReminder) {
+        await cancelEventReminder(event.id);
+        setHasReminder(false);
+        Alert.alert("Pengingat Dibatalkan", "Alarm kajian ini sudah dimatikan.");
+        return;
+      }
+
+      const prefs = await getNotificationPreferences();
+      if (!prefs.event_reminder) {
+        Alert.alert(
+          "Notifikasi Dinonaktifkan",
+          "Aktifkan dulu 'Pengingat Kajian Pilihan' di menu Profil untuk memasang alarm acara.",
+        );
+        return;
+      }
+
+      const scheduled = await scheduleEventReminder(
+        event.id,
+        event.title,
+        start,
+      );
+
+      if (!scheduled) {
+        Alert.alert(
+          "Tidak Bisa Memasang Pengingat",
+          "Waktu kajian sudah terlalu dekat atau sudah lewat.",
+        );
+        return;
+      }
+
+      setHasReminder(true);
+      Alert.alert(
+        "Pengingat Aktif",
+        "Kamu akan diingatkan H-1 dan 1 jam sebelum kajian dimulai.",
+      );
+    } finally {
+      setTogglingReminder(false);
     }
   };
 
@@ -104,12 +182,24 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
                 </View>
               ) : null}
 
-              {event.location ? (
+              <View className="gap-2.5 pt-1">
                 <Button
-                  title={online ? "Buka Tautan Acara" : "Lihat Lokasi di Peta"}
-                  onPress={handleOpenLink}
+                  title={hasReminder ? "Pengingat Aktif (Hapus)" : "Ingatkan Saya"}
+                  variant={hasReminder ? "outline" : "primary"}
+                  loading={togglingReminder}
+                  onPress={() => {
+                    void handleToggleReminder();
+                  }}
                 />
-              ) : null}
+
+                {event.location ? (
+                  <Button
+                    title={online ? "Buka Tautan Acara" : "Lihat Lokasi di Peta"}
+                    variant={hasReminder ? "primary" : "outline"}
+                    onPress={handleOpenLink}
+                  />
+                ) : null}
+              </View>
             </View>
           </ScrollView>
         </View>

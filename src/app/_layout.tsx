@@ -6,21 +6,22 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "@/features/auth/auth-provider";
-import { configureNotifications } from "@/features/prayer/notifications";
+import { useNotificationSetup } from "@/hooks/useNotificationSetup";
 
 SplashScreen.preventAutoHideAsync();
-configureNotifications();
 
 const queryClient = new QueryClient();
 
 function RootNavigator() {
   const { session, role, isLoading } = useAuth();
 
+  useNotificationSetup(session?.user?.id);
+
   useEffect(() => {
     if (!isLoading) SplashScreen.hideAsync();
   }, [isLoading]);
 
-  if (isLoading) return null; // splash screen masih tampil
+  if (isLoading) return null;
 
   const isSignedIn = !!session;
 
