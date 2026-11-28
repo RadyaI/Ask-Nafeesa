@@ -1,9 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addDays, format, parseISO } from "date-fns";
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  parseISO,
+  startOfDay,
+} from "date-fns";
 import { useEffect } from "react";
 import { useAuth } from "@/features/auth/auth-provider";
 import { supabase } from "@/lib/supabase";
 import { scheduleCycleNotifications } from "@/services/notifications";
+import { getNextPeriodDate } from "./fiqh-calculator";
 import {
   CycleLog,
   CycleLogInputs,
@@ -91,6 +98,53 @@ export function useCycle() {
     onSuccess: invalidate,
   });
 
+  /**
+   * Membuka kembali siklus terakhir jika darah keluar lagi dalam <= 15 hari (Naqa'),
+   * serta otomatis menandai hari-hari kosong di antaranya sebagai jeda bersih (clean: true).
+   */
+  const continueLog = useMutation({
+    mutationFn: async ({
+      log,
+      resumeDate,
+    }: {
+      log: CycleLog;
+      resumeDate: Date;
+    }) => {
+      const existingInputs = log.inputs || {};
+      const nextDaily: Record<string, DailyBloodRecord> = {
+        ...(existingInputs.daily || {}),
+      };
+
+      if (log.end_date) {
+        const prevEnd = startOfDay(parseISO(log.end_date));
+        const target = startOfDay(resumeDate);
+        const gapDays = differenceInCalendarDays(target, prevEnd) - 1;
+
+        for (let g = 1; g <= gapDays; g++) {
+          const gapStr = format(addDays(prevEnd, g), "yyyy-MM-dd");
+          nextDaily[gapStr] = {
+            ...(nextDaily[gapStr] || {}),
+            clean: true,
+          };
+        }
+      }
+
+      const { error } = await supabase
+        .from("cycle_logs")
+        .update({
+          end_date: null,
+          inputs: {
+            ...existingInputs,
+            daily: nextDaily,
+          },
+        })
+        .eq("id", log.id)
+        .eq("user_id", userId!);
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+
   const deleteLog = useMutation({
     mutationFn: async (logId: string) => {
       const { error } = await supabase
@@ -156,17 +210,14 @@ export function useCycle() {
     if (isLoading || !userId) return;
 
     const haidDays = profile?.typical_haid_days ?? 7;
-    const suciDays = profile?.typical_suci_days ?? 21;
-    const cycleLength = haidDays + suciDays;
-
     let nextPeriodDate: Date | null = null;
     let expectedEndDate: Date | null = null;
 
     if (activeLog) {
       const duration = activeLog.inputs?.is_nifas ? 40 : haidDays;
       expectedEndDate = addDays(parseISO(activeLog.start_date), duration);
-    } else if (logs.length > 0) {
-      nextPeriodDate = addDays(parseISO(logs[0].start_date), cycleLength);
+    } else {
+      nextPeriodDate = getNextPeriodDate(logs, profile);
     }
 
     void scheduleCycleNotifications(nextPeriodDate, expectedEndDate);
@@ -179,6 +230,7 @@ export function useCycle() {
     isLoading,
     startLog,
     endLog,
+    continueLog,
     deleteLog,
     updateDailyInput,
     upsertProfile,

@@ -16,11 +16,13 @@ import { CalendarGrid } from "@/features/cycle/calendar-grid";
 import { CycleSettingsModal } from "@/features/cycle/cycle-settings-modal";
 import {
   buildCalendarMap,
+  findContinuableLog,
   formatHijriDate,
   getCycleAverages,
   getDayEvaluation,
   getNextPeriodDate,
 } from "@/features/cycle/fiqh-calculator";
+import { FiqhGlossaryModal } from "@/features/cycle/fiqh-glossary-modal";
 import {
   BloodColor,
   CycleSymptom,
@@ -53,6 +55,7 @@ export default function CalendarScreen() {
     isLoading,
     startLog,
     endLog,
+    continueLog,
     deleteLog,
     updateDailyInput,
     upsertProfile,
@@ -60,6 +63,7 @@ export default function CalendarScreen() {
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
 
   const calendarMap = useMemo(
     () => buildCalendarMap(logs, profile, new Date()),
@@ -67,13 +71,13 @@ export default function CalendarScreen() {
   );
 
   const todayEval = useMemo(
-    () => getDayEvaluation(new Date(), calendarMap),
-    [calendarMap]
+    () => getDayEvaluation(new Date(), calendarMap, profile),
+    [calendarMap, profile]
   );
 
   const selectedEval = useMemo(
-    () => getDayEvaluation(selectedDate, calendarMap),
-    [selectedDate, calendarMap]
+    () => getDayEvaluation(selectedDate, calendarMap, profile),
+    [selectedDate, calendarMap, profile]
   );
 
   const { avgCycleLength, isEstimated } = useMemo(
@@ -96,12 +100,23 @@ export default function CalendarScreen() {
     return null;
   }, [logs, selectedEval.logId]);
 
+  const continuableLog = useMemo(() => {
+    if (selectedLog || activeLog) return null;
+    return findContinuableLog(selectedDate, logs);
+  }, [selectedLog, activeLog, selectedDate, logs]);
+
   const dailyRecord: DailyBloodRecord =
     selectedLog?.inputs?.daily?.[selectedDateStr] || {};
 
-  const handleStartCycle = (isNifas: boolean) => {
+  const handleStartCycle = (date: Date, isNifas: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    startLog.mutate({ date: selectedDate, isNifas });
+    startLog.mutate({ date, isNifas });
+  };
+
+  const handleContinueCycle = () => {
+    if (!continuableLog) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    continueLog.mutate({ log: continuableLog, resumeDate: selectedDate });
   };
 
   const handleEndCycle = () => {
@@ -157,8 +172,8 @@ export default function CalendarScreen() {
   return (
     <Screen scroll>
       <View className="gap-5 py-6">
-        <View className="flex-row items-center justify-between">
-          <View>
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="flex-1">
             <Text className="text-xs text-muted">
               {format(new Date(), "EEEE, d MMMM yyyy", { locale: localeId })}
             </Text>
@@ -169,15 +184,26 @@ export default function CalendarScreen() {
             ) : null}
           </View>
 
-          <Pressable
-            onPress={() => setSettingsOpen(true)}
-            className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2"
-          >
-            <Ionicons name="options-outline" size={16} color="#B8285A" />
-            <Text className="text-xs font-semibold text-ink">Atur Siklus</Text>
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            <Pressable
+              onPress={() => setGlossaryOpen(true)}
+              className="flex-row items-center gap-1 rounded-full border border-line bg-surface px-3 py-2"
+            >
+              <Ionicons name="book-outline" size={15} color="#B8285A" />
+              <Text className="text-xs font-semibold text-ink">Kamus</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setSettingsOpen(true)}
+              className="flex-row items-center gap-1 rounded-full border border-line bg-surface px-3 py-2"
+            >
+              <Ionicons name="options-outline" size={15} color="#B8285A" />
+              <Text className="text-xs font-semibold text-ink">Atur</Text>
+            </Pressable>
+          </View>
         </View>
 
+        {/* Kartu Status Hari Ini */}
         <View className="rounded-3xl border border-line bg-surface p-5">
           <View className="flex-row items-center gap-2">
             <View
@@ -186,7 +212,8 @@ export default function CalendarScreen() {
                 todayEval.status === "prediksi_haid"
                   ? "bg-emerald-600"
                   : todayEval.status === "istihadhah" ||
-                    todayEval.status === "tuhr_masykuk"
+                    todayEval.status === "tuhr_masykuk" ||
+                    todayEval.status === "haid_masykuk"
                   ? "bg-amber-500"
                   : "bg-primary-600"
               }`}
@@ -205,6 +232,27 @@ export default function CalendarScreen() {
             {todayEval.worshipNote}
           </Text>
 
+          {todayEval.actionItems.length > 0 ? (
+            <View className="mt-3 gap-1.5 rounded-2xl bg-canvas p-3">
+              <Text className="text-[11px] font-bold uppercase text-primary-700">
+                Panduan Hari Ini
+              </Text>
+              {todayEval.actionItems.map((item, idx) => (
+                <View key={idx} className="flex-row items-start gap-2">
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={15}
+                    color="#B8285A"
+                    style={{ marginTop: 1 }}
+                  />
+                  <Text className="flex-1 text-xs leading-relaxed text-ink">
+                    {item}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
           <View className="mt-4 flex-row gap-3">
             {activeLog ? (
               <View className="flex-1">
@@ -222,14 +270,14 @@ export default function CalendarScreen() {
                 <View className="flex-1">
                   <Button
                     title="Mulai Haid"
-                    onPress={() => handleStartCycle(false)}
+                    onPress={() => handleStartCycle(new Date(), false)}
                   />
                 </View>
                 <View className="flex-1">
                   <Button
                     title="Mode Nifas"
                     variant="outline"
-                    onPress={() => handleStartCycle(true)}
+                    onPress={() => handleStartCycle(new Date(), true)}
                   />
                 </View>
               </>
@@ -267,9 +315,10 @@ export default function CalendarScreen() {
           calendarMap={calendarMap}
         />
 
+        {/* Panel Detail Tanggal Terpilih */}
         <View className="gap-4 rounded-3xl border border-line bg-surface p-5">
           <View className="flex-row items-center justify-between">
-            <View>
+            <View className="flex-1 pr-2">
               <Text className="text-base font-bold text-ink">
                 {format(selectedDate, "EEEE, d MMMM yyyy", {
                   locale: localeId,
@@ -277,6 +326,7 @@ export default function CalendarScreen() {
               </Text>
               <Text className="text-xs font-medium text-primary-700">
                 Status: {selectedEval.title}
+                {selectedEval.isNaqa ? " (Jeda Bersih / Naqa')" : ""}
               </Text>
             </View>
 
@@ -435,17 +485,38 @@ export default function CalendarScreen() {
               </View>
             </>
           ) : (
-            !activeLog && (
-              <View className="pt-1">
+            <View className="gap-2 pt-1">
+              {continuableLog ? (
+                <View className="gap-2 rounded-2xl border border-primary-200 bg-primary-50 p-3.5">
+                  <Text className="text-xs font-bold text-primary-700">
+                    Darah Keluar Lagi dalam 15 Hari? (Naqa&apos;)
+                  </Text>
+                  <Text className="text-xs leading-relaxed text-ink">
+                    Siklus terakhirmu dimulai{" "}
+                    {format(parseISO(continuableLog.start_date), "d MMM", {
+                      locale: localeId,
+                    })}
+                    . Menurut Mazhab Syafi&apos;i, jika darah keluar lagi masih
+                    dalam 15 hari sejak awal haid, hari jeda bersih tetap
+                    tersambung sebagai satu siklus haid.
+                  </Text>
+                  <Button
+                    title="Lanjutkan Siklus Sebelumnya"
+                    onPress={handleContinueCycle}
+                  />
+                </View>
+              ) : null}
+
+              {!activeLog ? (
                 <Button
                   title={`Tandai Mulai Haid (${format(selectedDate, "d MMM", {
                     locale: localeId,
                   })})`}
                   variant="outline"
-                  onPress={() => handleStartCycle(false)}
+                  onPress={() => handleStartCycle(selectedDate, false)}
                 />
-              </View>
-            )
+              ) : null}
+            </View>
           )}
         </View>
       </View>
@@ -456,6 +527,12 @@ export default function CalendarScreen() {
         profile={profile}
         onSave={(payload) => upsertProfile.mutate(payload)}
         isSaving={upsertProfile.isPending}
+        onOpenGlossary={() => setGlossaryOpen(true)}
+      />
+
+      <FiqhGlossaryModal
+        visible={glossaryOpen}
+        onClose={() => setGlossaryOpen(false)}
       />
     </Screen>
   );
