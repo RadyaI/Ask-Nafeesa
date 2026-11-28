@@ -14,4 +14,4 @@ A Muslimah daily companion mobile application built with React Native, Expo, and
 
 | File | Download | Platform | Version |
 | --- | --- | --- | --- |
-| `ask-nafeesa-v1.0.0.apk` | [Download APK](https://github.com/RadyaI/ask-nafeesa/releases/download/v1.0.0/ask-nafeesa-v1.0.0.apk) | Android | `v1.0.0` |
+| `ask-nafeesa-v1.0.0.apk` | [Download APK](https://github.com/RadyaI/Ask-Nafeesa/releases/download/v2.0.0/ask-nafeesa-v2.0.0.apk) | Android | `v1.0.0` |
