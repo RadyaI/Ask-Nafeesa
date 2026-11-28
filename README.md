@@ -12,9 +12,5 @@ A Muslimah daily companion mobile application built with React Native, Expo, and
 
 ## Download
 
-- **Latest Release (`v1.0.0` - Android APK):** [Download Ask Nafeesa v1.0.0 APK](https://github.com/RadyaI/ask-nafeesa/releases/latest)
-- **All Releases:** [View all releases](https://github.com/RadyaI/ask-nafeesa/releases)
-
-### v1.0.0
-- Standalone Android preview build (`ask-nafeesa`)
-- Location-based prayer times, fiqh-aware cycle tracker, Islamic events, and Nafeesa AI consultation with admin escalation
+- **Android APK (`v1.0.0`):** [Download Ask Nafeesa v1.0.0.apk](https://github.com/RadyaI/ask-nafeesa/releases/download/v1.0.0/ask-nafeesa-v1.0.0.apk)
+- **All Releases:** [Lihat semua versi di Releases](https://github.com/RadyaI/ask-nafeesa/releases)
