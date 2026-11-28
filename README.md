@@ -1,56 +1,39 @@
-# Welcome to your Expo app 👋
+# Ask Nafeesa
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A Muslimah daily companion mobile application built with React Native, Expo, and Supabase—designed to support daily worship, fiqh-aware menstrual cycle tracking, Islamic event schedules, and AI-assisted consultation with live admin escalation.
 
-## Get started
+## Features
 
-1. Install dependencies
+- **Location-Based Prayer Times & Tracking:** Automatic 5-daily prayer schedules based on device coordinates, countdown timer, daily prayer check-ins, and customizable local adzan reminders.
+- **Fiqh-Aware Menstrual & Nifas Cycle Calendar:** Interactive cycle logging with daily blood tracking, typical cycle configuration, and automated H-2 and end-of-cycle reminders.
+- **Islamic Events & Kajian:** Browse upcoming events, view details, and set personal H-1 and 1-hour local reminders.
+- **AI & Admin Consultation:** Interactive consultation chat powered by AI with seamless escalation to human admins, complete with a dedicated admin dashboard for managing chats, events, and users.
+- **Push & Local Notifications:** Hybrid notification system combining local scheduled alarms and remote push notifications via Expo Push API, Firebase Cloud Messaging (FCM V1), and Supabase Edge Functions, with per-category toggles in the profile settings.
 
-   ```bash
-   npm install
-   ```
+## Tech Stack
 
-2. Start the app
+- **Framework:** React Native, Expo (SDK 58), Expo Router
+- **Language:** TypeScript
+- **Styling:** NativeWind v4, Tailwind CSS
+- **Backend & Database:** Supabase (Auth, PostgreSQL, Row Level Security, Edge Functions, Database Webhooks)
+- **State & Data Fetching:** TanStack React Query, Zustand
+- **Notifications:** `expo-notifications`, Firebase Cloud Messaging (FCM V1)
 
-   ```bash
-   npx expo start
-   ```
+## Project Structure
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```text
+ask-nafeesa/
+├── assets/                 # App icons, splash screen, and static images
+├── src/
+│   ├── app/                # File-based routing (auth, user tabs, admin)
+│   ├── components/         # Reusable UI components
+│   ├── constants/          # Theme and app constants
+│   ├── features/           # Feature modules (auth, buddy, chat, cycle, events, prayer, profile, users)
+│   ├── hooks/              # Custom hooks including notification listeners
+│   ├── lib/                # Supabase client initialization
+│   └── services/           # Notification scheduling and preference management
+├── supabase/
+│   └── functions/          # Supabase Edge Functions (push-notifications)
+├── app.json                # Expo configuration
+├── eas.json                # EAS Build profiles
+└── schema.sql              # Database schema reference
