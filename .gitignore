@@ -3,6 +3,7 @@
 # dependencies
 node_modules/
 prompt/
+docs/
 
 # Expo
 .expo/
