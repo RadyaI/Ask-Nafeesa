@@ -251,7 +251,7 @@ export function ChatRoomModal({
       <SafeAreaView style={{ flex: 1 }} className="bg-canvas">
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <View className="flex-row items-center justify-between border-b border-line bg-surface px-4 py-3">
             <View className="flex-1 flex-row items-center gap-2.5 pr-2">
@@ -275,7 +275,7 @@ export function ChatRoomModal({
                   </View>
                   {isAdmin && conversation.title ? (
                     <Text className="flex-1 text-[11px] text-muted" numberOfLines={1}>
-                      • {conversation.title}
+- {conversation.title}
                     </Text>
                   ) : null}
                 </View>
